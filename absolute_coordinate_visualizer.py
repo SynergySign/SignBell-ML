@@ -33,6 +33,8 @@ class AbsoluteCoordinateVisualizer:
     """
     상대좌표를 '절대좌표(몸 중심 기준)'로 변환하여 시각화
     - [수정됨] Z축 스케일링 (0.7, 0.6)을 원본 1.0 스케일로 복원
+    - [수정됨] Hand 손가락을 Pose 손목 기준으로 부착
+    - [수정됨] 원본 Z좌표(깊이)를 반전하여 플로팅
     """
     def __init__(self):
         # npy 파일 내의 인덱스 정의 (계산용)
@@ -43,12 +45,10 @@ class AbsoluteCoordinateVisualizer:
         self.right_finger_indices = list(range(28, 48))# 28-47: 오른손가락
         self.distance_index = 48                   # 48: 양손 거리
 
-        # 시각화를 위한 그룹핑
-        self.plot_pose_indices = list(range(6)) # [수정] 0-5 (Pose 손목 4, 5 포함)
-
-        # [수정] 6, 27 (Hand 손목)을 제외하고 손가락만 그림
-        self.plot_left_hand_indices = list(range(7, 27))   # 7-26 (손가락만)
-        self.plot_right_hand_indices = list(range(28, 48)) # 28-47 (손가락만)
+        # 시각화를 위한 그룹핑 (Pose손목 4,5 포함 / Hand손목 6,27 제외)
+        self.plot_pose_indices = list(range(6))
+        self.plot_left_hand_indices = list(range(7, 27))
+        self.plot_right_hand_indices = list(range(28, 48))
 
     def load_npy_data(self, npy_path: str) -> np.ndarray:
         """npy 파일 로드 및 (Frames, 49, 3)으로 Reshape"""
@@ -96,34 +96,21 @@ class AbsoluteCoordinateVisualizer:
         right_wrist_abs = abs_data[self.right_wrist_index]
         right_wrist_abs[2] /= 0.7
 
-        # ---
-        # [수정된 로직]
-        # Hand 손가락의 기준점을 Hand 손목(6, 27)이 아닌 Pose 손목(4, 5)으로 변경
-        # ---
-
         # 4. 왼손가락 (7-26) Z축 복원 ( / 0.6 ) 및 절대좌표 변환
         for i in self.left_finger_indices: # 7-26
-            rel_finger = frame_data[i] # 원본 (감쇠된) 상대좌표 (Hand 손목 기준)
-
-            # [수정] 기준점을 left_wrist_abs(6) -> pose_left_wrist_abs(4)로 변경
+            rel_finger = frame_data[i]
+            # 기준점을 Pose 손목(4)으로 변경
             abs_data[i][0] = rel_finger[0] + pose_left_wrist_abs[0] # X
             abs_data[i][1] = rel_finger[1] + pose_left_wrist_abs[1] # Y
-
-            # Z축 복원: (finger_z / 0.6) + (restored_POSE_wrist_z)
             abs_data[i][2] = (rel_finger[2] / 0.6) + pose_left_wrist_abs[2] # Z
 
         # 5. 오른손가락 (28-47) Z축 복원 ( / 0.6 ) 및 절대좌표 변환
         for i in self.right_finger_indices: # 28-47
-            rel_finger = frame_data[i] # 원본 (감쇠된) 상대좌표 (Hand 손목 기준)
-
-            # [수정] 기준점을 right_wrist_abs(27) -> pose_right_wrist_abs(5)로 변경
+            rel_finger = frame_data[i]
+            # 기준점을 Pose 손목(5)으로 변경
             abs_data[i][0] = rel_finger[0] + pose_right_wrist_abs[0] # X
             abs_data[i][1] = rel_finger[1] + pose_right_wrist_abs[1] # Y
-
-            # Z축 복원
             abs_data[i][2] = (rel_finger[2] / 0.6) + pose_right_wrist_abs[2] # Z
-
-        # (Hand 손목 6, 27 좌표는 복원되었으나 시각화 그룹에서 제외됨)
 
         return abs_data
 
@@ -159,7 +146,7 @@ class AbsoluteCoordinateVisualizer:
         right_hand = frame_data[self.plot_right_hand_indices]
         ax.scatter(right_hand[:, 0], -right_hand[:, 1], c='green', s=50, label='오른손', alpha=0.6)
 
-        # [수정] Hand 손목(6, 27) 대신 다시 Pose 손목(4, 5)을 연결
+        # Pose 손목(4, 5)을 연결
         ax.plot([pose_points[4, 0], pose_points[5, 0]],
                 [-pose_points[4, 1], -pose_points[5, 1]],
                 'k--', alpha=0.5, label='양손목 연결')
@@ -176,13 +163,16 @@ class AbsoluteCoordinateVisualizer:
     def _plot_2d_xz(self, ax, frame_data, title):
         """2D 시각화 (X-Z) - 깊이 확인용 (Top-down view)"""
         pose_points = frame_data[self.plot_pose_indices]
-        ax.scatter(pose_points[:, 0], pose_points[:, 2], c='red', s=100, label='Pose', alpha=0.8)
+        # [수정] Z좌표 반전: pose_points[:, 2] -> -pose_points[:, 2]
+        ax.scatter(pose_points[:, 0], -pose_points[:, 2], c='red', s=100, label='Pose', alpha=0.8)
 
         left_hand = frame_data[self.plot_left_hand_indices]
-        ax.scatter(left_hand[:, 0], left_hand[:, 2], c='blue', s=50, label='왼손', alpha=0.6)
+        # [수정] Z좌표 반전
+        ax.scatter(left_hand[:, 0], -left_hand[:, 2], c='blue', s=50, label='왼손', alpha=0.6)
 
         right_hand = frame_data[self.plot_right_hand_indices]
-        ax.scatter(right_hand[:, 0], right_hand[:, 2], c='green', s=50, label='오른손', alpha=0.6)
+        # [수정] Z좌표 반전
+        ax.scatter(right_hand[:, 0], -right_hand[:, 2], c='green', s=50, label='오른손', alpha=0.6)
 
         ax.set_xlabel('X (상대좌표)')
         ax.set_ylabel('Z (상대좌표 - 깊이)')
@@ -190,22 +180,25 @@ class AbsoluteCoordinateVisualizer:
         ax.legend()
         ax.grid(True, alpha=0.3)
         ax.set_xlim([-2.5, 2.5])
-        ax.set_ylim([-3.0, 3.0]) # [범위 확장] ( -2.0 -> -3.0 / 2.0 -> 3.0 )
+        ax.set_ylim([-3.0, 3.0])
 
     def _plot_3d(self, ax, frame_data, title):
         """3D 시각화 - Y/Z 축 스왑 및 Y축 반전"""
 
         # X = data[0], Y = data[2](깊이), Z = -data[1](높이)
         pose_points = frame_data[self.plot_pose_indices]
-        ax.scatter(pose_points[:, 0], pose_points[:, 2], -pose_points[:, 1],
+        # [수정] Z좌표(깊이) 반전: pose_points[:, 2] -> -pose_points[:, 2]
+        ax.scatter(pose_points[:, 0], -pose_points[:, 2], -pose_points[:, 1],
                    c='red', s=100, label='Pose', alpha=0.8)
 
         left_hand = frame_data[self.plot_left_hand_indices]
-        ax.scatter(left_hand[:, 0], left_hand[:, 2], -left_hand[:, 1],
+        # [수정] Z좌표(깊이) 반전
+        ax.scatter(left_hand[:, 0], -left_hand[:, 2], -left_hand[:, 1],
                    c='blue', s=50, label='왼손', alpha=0.6)
 
         right_hand = frame_data[self.plot_right_hand_indices]
-        ax.scatter(right_hand[:, 0], right_hand[:, 2], -right_hand[:, 1],
+        # [수정] Z좌표(깊이) 반전
+        ax.scatter(right_hand[:, 0], -right_hand[:, 2], -right_hand[:, 1],
                    c='green', s=50, label='오른손', alpha=0.6)
 
         ax.set_xlabel('X (좌우)')
@@ -215,11 +208,11 @@ class AbsoluteCoordinateVisualizer:
         ax.legend()
 
         ax.set_xlim([-2.5, 2.5]) # X (좌우)
-        ax.set_ylim([-3.0, 3.0]) # Y (깊이) [범위 확장]
+        ax.set_ylim([-3.0, 3.0]) # Y (깊이)
         ax.set_zlim([-2.5, 2.5]) # Z (높이)
 
-        # 시야각 조정 (살짝 위에서 비스듬히 내려다보는 각도)
-        ax.view_init(elev=15, azim=90)
+        # 정면 뷰
+        ax.view_init(elev=-10, azim=-60)
 
 
     def create_animation(self, data: np.ndarray, save_path: str = None):
@@ -235,15 +228,18 @@ class AbsoluteCoordinateVisualizer:
 
             # _plot_3d의 로직과 동일하게 적용
             pose_points = frame_data[self.plot_pose_indices]
-            ax.scatter(pose_points[:, 0], pose_points[:, 2], -pose_points[:, 1],
+            # [수정] Z좌표(깊이) 반전: pose_points[:, 2] -> -pose_points[:, 2]
+            ax.scatter(pose_points[:, 0], -pose_points[:, 2], -pose_points[:, 1],
                        c='red', s=100, label='Pose', alpha=0.8)
 
             left_hand = frame_data[self.plot_left_hand_indices]
-            ax.scatter(left_hand[:, 0], left_hand[:, 2], -left_hand[:, 1],
+            # [수정] Z좌표(깊이) 반전
+            ax.scatter(left_hand[:, 0], -left_hand[:, 2], -left_hand[:, 1],
                        c='blue', s=50, label='왼손', alpha=0.6)
 
             right_hand = frame_data[self.plot_right_hand_indices]
-            ax.scatter(right_hand[:, 0], right_hand[:, 2], -right_hand[:, 1],
+            # [수정] Z좌표(깊이) 반전
+            ax.scatter(right_hand[:, 0], -right_hand[:, 2], -right_hand[:, 1],
                        c='green', s=50, label='오른손', alpha=0.6)
 
             ax.set_xlabel('X (좌우)')
@@ -253,11 +249,11 @@ class AbsoluteCoordinateVisualizer:
             ax.legend()
 
             ax.set_xlim([-2.5, 2.5])
-            ax.set_ylim([-3.0, 3.0]) # [범위 확장]
+            ax.set_ylim([-3.0, 3.0])
             ax.set_zlim([-2.5, 2.5])
 
             # 시야각 통일
-            ax.view_init(elev=30, azim=-60)
+            ax.view_init(elev=-10, azim=-60)
 
         ani = animation.FuncAnimation(fig, animate, frames=len(abs_data),
                                       interval=100, repeat=True)
