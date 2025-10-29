@@ -216,7 +216,7 @@ class AbsoluteCoordinateVisualizer:
         ax.set_zlim([-2.5, 2.5]) # Z (높이)
 
         # 정면 뷰
-        ax.view_init(elev=-10, azim=-90)
+        ax.view_init(elev=10, azim=-230)
 
 
     def create_animation(self, data: np.ndarray, save_path: str = None):
@@ -257,7 +257,7 @@ class AbsoluteCoordinateVisualizer:
             ax.set_zlim([-2.5, 2.5])
 
             # 시야각 통일
-            ax.view_init(elev=-10, azim=-90)
+            ax.view_init(elev=10, azim=-230)
 
         ani = animation.FuncAnimation(fig, animate, frames=len(abs_data),
                                       interval=100, repeat=True)
