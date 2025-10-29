@@ -35,6 +35,7 @@ class AbsoluteCoordinateVisualizer:
     - [수정됨] Z축 스케일링 (0.7, 0.6)을 원본 1.0 스케일로 복원
     - [수정됨] Hand 손가락을 Pose 손목 기준으로 부착
     - [수정됨] 원본 Z좌표(깊이)를 반전하여 플로팅
+    - [수정됨] Z축(높이) 방향 반전 (아래로 +) 및 정면 뷰
     """
     def __init__(self):
         # npy 파일 내의 인덱스 정의 (계산용)
@@ -185,20 +186,20 @@ class AbsoluteCoordinateVisualizer:
     def _plot_3d(self, ax, frame_data, title):
         """3D 시각화 - Y/Z 축 스왑 및 Y축 반전"""
 
-        # X = data[0], Y = data[2](깊이), Z = -data[1](높이)
+        # X = data[0], Y = data[2](깊이), Z = data[1](높이)
         pose_points = frame_data[self.plot_pose_indices]
-        # [수정] Z좌표(깊이) 반전: pose_points[:, 2] -> -pose_points[:, 2]
-        ax.scatter(pose_points[:, 0], -pose_points[:, 2], -pose_points[:, 1],
+        # [수정] Z축(높이) 방향 반전: -pose_points[:, 1] -> pose_points[:, 1]
+        ax.scatter(pose_points[:, 0], -pose_points[:, 2], pose_points[:, 1],
                    c='red', s=100, label='Pose', alpha=0.8)
 
         left_hand = frame_data[self.plot_left_hand_indices]
-        # [수정] Z좌표(깊이) 반전
-        ax.scatter(left_hand[:, 0], -left_hand[:, 2], -left_hand[:, 1],
+        # [수정] Z축(높이) 방향 반전
+        ax.scatter(left_hand[:, 0], -left_hand[:, 2], left_hand[:, 1],
                    c='blue', s=50, label='왼손', alpha=0.6)
 
         right_hand = frame_data[self.plot_right_hand_indices]
-        # [수정] Z좌표(깊이) 반전
-        ax.scatter(right_hand[:, 0], -right_hand[:, 2], -right_hand[:, 1],
+        # [수정] Z축(높이) 방향 반전
+        ax.scatter(right_hand[:, 0], -right_hand[:, 2], right_hand[:, 1],
                    c='green', s=50, label='오른손', alpha=0.6)
 
         ax.set_xlabel('X (좌우)')
@@ -211,8 +212,8 @@ class AbsoluteCoordinateVisualizer:
         ax.set_ylim([-3.0, 3.0]) # Y (깊이)
         ax.set_zlim([-2.5, 2.5]) # Z (높이)
 
-        # 정면 뷰
-        ax.view_init(elev=-10, azim=-60)
+        # [수정] 정면 뷰
+        ax.view_init(elev=10, azim=120)
 
 
     def create_animation(self, data: np.ndarray, save_path: str = None):
@@ -228,18 +229,18 @@ class AbsoluteCoordinateVisualizer:
 
             # _plot_3d의 로직과 동일하게 적용
             pose_points = frame_data[self.plot_pose_indices]
-            # [수정] Z좌표(깊이) 반전: pose_points[:, 2] -> -pose_points[:, 2]
-            ax.scatter(pose_points[:, 0], -pose_points[:, 2], -pose_points[:, 1],
+            # [수정] Z축(높이) 방향 반전: -pose_points[:, 1] -> pose_points[:, 1]
+            ax.scatter(pose_points[:, 0], -pose_points[:, 2], pose_points[:, 1],
                        c='red', s=100, label='Pose', alpha=0.8)
 
             left_hand = frame_data[self.plot_left_hand_indices]
-            # [수정] Z좌표(깊이) 반전
-            ax.scatter(left_hand[:, 0], -left_hand[:, 2], -left_hand[:, 1],
+            # [수정] Z축(높이) 방향 반전
+            ax.scatter(left_hand[:, 0], -left_hand[:, 2], left_hand[:, 1],
                        c='blue', s=50, label='왼손', alpha=0.6)
 
             right_hand = frame_data[self.plot_right_hand_indices]
-            # [수정] Z좌표(깊이) 반전
-            ax.scatter(right_hand[:, 0], -right_hand[:, 2], -right_hand[:, 1],
+            # [수정] Z축(높이) 방향 반전
+            ax.scatter(right_hand[:, 0], -right_hand[:, 2], right_hand[:, 1],
                        c='green', s=50, label='오른손', alpha=0.6)
 
             ax.set_xlabel('X (좌우)')
@@ -252,8 +253,8 @@ class AbsoluteCoordinateVisualizer:
             ax.set_ylim([-3.0, 3.0])
             ax.set_zlim([-2.5, 2.5])
 
-            # 시야각 통일
-            ax.view_init(elev=-10, azim=-60)
+            # [수정] 정면 뷰
+            ax.view_init(elev=10, azim=120)
 
         ani = animation.FuncAnimation(fig, animate, frames=len(abs_data),
                                       interval=100, repeat=True)
