@@ -35,6 +35,7 @@ class AbsoluteCoordinateVisualizer:
     - [수정됨] Z축 스케일링 (0.7, 0.6)을 원본 1.0 스케일로 복원
     - [수정됨] Hand 손가락을 Pose 손목 기준으로 부착
     - [수정됨] 원본 Z좌표(깊이)를 반전하여 플로팅
+    - [수정됨] X축(좌우) 좌표를 반전하여 좌우 반전
     """
     def __init__(self):
         # npy 파일 내의 인덱스 정의 (계산용)
@@ -111,6 +112,9 @@ class AbsoluteCoordinateVisualizer:
             abs_data[i][0] = rel_finger[0] + pose_right_wrist_abs[0] # X
             abs_data[i][1] = rel_finger[1] + pose_right_wrist_abs[1] # Y
             abs_data[i][2] = (rel_finger[2] / 0.6) + pose_right_wrist_abs[2] # Z
+
+        # [수정] X축(좌우) 좌표 전체 반전
+        abs_data[:, 0] = -abs_data[:, 0]
 
         return abs_data
 
@@ -212,7 +216,7 @@ class AbsoluteCoordinateVisualizer:
         ax.set_zlim([-2.5, 2.5]) # Z (높이)
 
         # 정면 뷰
-        ax.view_init(elev=-10, azim=-60)
+        ax.view_init(elev=-10, azim=-90)
 
 
     def create_animation(self, data: np.ndarray, save_path: str = None):
@@ -253,7 +257,7 @@ class AbsoluteCoordinateVisualizer:
             ax.set_zlim([-2.5, 2.5])
 
             # 시야각 통일
-            ax.view_init(elev=-10, azim=-60)
+            ax.view_init(elev=-10, azim=-90)
 
         ani = animation.FuncAnimation(fig, animate, frames=len(abs_data),
                                       interval=100, repeat=True)
